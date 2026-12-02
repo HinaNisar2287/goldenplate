@@ -18,18 +18,18 @@ export const auth = betterAuth({
   },
 
   user: {
-  additionalFields: {
-    role: {
-      type: "string",
-      required: false,
-      defaultValue: "CUSTOMER",
-      input: false,
-    },
-    whatsappNumber: {
-      type: "string",
-      required: true,
-      input: true,
+    additionalFields: {
+      role: {
+        type: "string",
+        required: false,
+        defaultValue: "CUSTOMER",
+        input: false,
+      },
+      whatsappNumber: {
+        type: "string",
+        required: false,
+        input: true,
+      },
     },
   },
-},
 });

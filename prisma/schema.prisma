@@ -1,4 +1,3 @@
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -8,35 +7,20 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-enum UserRole {
-  CUSTOMER
-  ADMIN
-  WAITER
-}
-
-enum OrderStatus {
-  PENDING
-  PROCESSING
-  COMPLETED
-  CANCELLED
-}
-
 model User {
-  id             String   @id @default(cuid())
+  id             String    @id @default(cuid())
   name           String?
-  email          String   @unique
-  whatsappNumber String?
-  emailVerified  Boolean  @default(false)
+  email          String    @unique
+  emailVerified  Boolean   @default(false)
   image          String?
-  role           UserRole @default(CUSTOMER)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-
-  sessions       Session[]
+  role           UserRole  @default(CUSTOMER)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  whatsappNumber String?
   accounts       Account[]
   orders         Order[]
+  sessions       Session[]
 }
-
 
 model Session {
   id        String   @id @default(cuid())
@@ -53,11 +37,10 @@ model Session {
 }
 
 model Account {
-  id                    String   @id @default(cuid())
+  id                    String    @id @default(cuid())
   accountId             String
   providerId            String
   userId                String
-  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   accessToken           String?
   refreshToken          String?
   idToken               String?
@@ -65,8 +48,9 @@ model Account {
   refreshTokenExpiresAt DateTime?
   scope                 String?
   password              String?
-  createdAt             DateTime @default(now())
-  updatedAt             DateTime @updatedAt
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
 }
@@ -98,52 +82,50 @@ model MenuItem {
   @@index([available])
 }
 
-
 model Order {
   id              String      @id @default(cuid())
   userId          String
-  user            User        @relation(fields: [userId], references: [id])
   status          OrderStatus @default(PENDING)
   total           Decimal     @db.Decimal(10, 2)
-
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
   contactPhone    String
   deliveryAddress String
   deliveryDate    DateTime
-  preferredTime   String
   orderNotes      String?
-
-  createdAt       DateTime    @default(now())
-  updatedAt       DateTime    @updatedAt
+  preferredTime   String
+  user            User        @relation(fields: [userId], references: [id])
   items           OrderItem[]
 
   @@index([userId])
   @@index([status])
 }
 
-
 model OrderItem {
   id         String   @id @default(cuid())
   orderId    String
-  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
   menuItemId String
-  menuItem   MenuItem @relation(fields: [menuItemId], references: [id])
   quantity   Int
   unitPrice  Decimal  @db.Decimal(10, 2)
+  menuItem   MenuItem @relation(fields: [menuItemId], references: [id])
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
   @@index([orderId])
   @@index([menuItemId])
 }
+
 model RestaurantSettings {
-  id            String   @id @default("main")
-  restaurantName String  @default("GoldenPlate")
-  description   String   @default("Premium Restaurant")
-  phone         String   @default("")
-  email         String   @default("")
-  address       String   @default("")
-  openingHours  String   @default("Monday - Sunday, 10:00 AM - 11:00 PM")
-  updatedAt     DateTime @updatedAt
-  createdAt     DateTime @default(now())
+  id             String   @id @default("main")
+  restaurantName String   @default("GoldenPlate")
+  description    String   @default("Premium Restaurant")
+  phone          String   @default("")
+  email          String   @default("")
+  address        String   @default("")
+  openingHours   String   @default("Monday - Sunday, 10:00 AM - 11:00 PM")
+  updatedAt      DateTime @updatedAt
+  createdAt      DateTime @default(now())
 }
+
 model AdministrationSettings {
   id                    String   @id @default("main")
   allowCustomerRegister Boolean  @default(true)
@@ -152,4 +134,17 @@ model AdministrationSettings {
   contactEmail          String   @default("")
   updatedAt             DateTime @updatedAt
   createdAt             DateTime @default(now())
+}
+
+enum UserRole {
+  CUSTOMER
+  ADMIN
+  WAITER
+}
+
+enum OrderStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  CANCELLED
 }
