@@ -2,6 +2,7 @@
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 import { ArrowLeft, ShoppingBag, Utensils } from "lucide-react";
+import CartLink from "@/components/CartLink";
 import AddToCartButton from "@/components/AddToCartButton";
 
 export const dynamic = "force-dynamic";
@@ -20,18 +21,15 @@ export default async function MenuPage() {
     <main className="min-h-screen bg-[#101010] text-[#F5F1E8]">
       <header className="border-b border-[#D4AF37]/20 bg-[#151515]">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
-          <Link href="/" className="text-2xl font-bold tracking-wider text-[#D4AF37]">
+          <Link
+            href="/"
+            className="text-2xl font-bold tracking-wider text-[#D4AF37]"
+          >
             GOLDENPLATE
           </Link>
 
           <div className="flex items-center gap-5">
-            <Link
-              href="/cart"
-              className="flex items-center gap-2 text-sm text-[#D4AF37] transition hover:text-white"
-            >
-              <ShoppingBag size={18} />
-              Cart
-            </Link>
+            <CartLink />
 
             <Link
               href="/"
@@ -75,7 +73,11 @@ export default async function MenuPage() {
         {menuItems.length === 0 ? (
           <div className="rounded-2xl border border-[#D4AF37]/20 p-12 text-center">
             <Utensils className="mx-auto mb-4 text-[#D4AF37]" size={40} />
-            <h2 className="text-2xl font-semibold">Menu Coming Soon</h2>
+
+            <h2 className="text-2xl font-semibold">
+              Menu Coming Soon
+            </h2>
+
             <p className="mt-2 text-gray-400">
               Our delicious menu will be available shortly.
             </p>
@@ -97,6 +99,7 @@ export default async function MenuPage() {
                     <h2 className="text-2xl font-bold text-[#D4AF37] md:text-3xl">
                       {category}
                     </h2>
+
                     <div className="h-px flex-1 bg-[#D4AF37]/20" />
                   </div>
 
@@ -163,8 +166,11 @@ export default async function MenuPage() {
       <footer className="border-t border-[#D4AF37]/20 bg-[#151515] px-6 py-8 text-center">
         <div className="mb-2 flex items-center justify-center gap-2 text-[#D4AF37]">
           <ShoppingBag size={18} />
-          <span className="font-bold tracking-widest">GOLDENPLATE</span>
+          <span className="font-bold tracking-widest">
+            GOLDENPLATE
+          </span>
         </div>
+
         <p className="text-sm text-gray-500">
           Exceptional Food. Unforgettable Experience.
         </p>

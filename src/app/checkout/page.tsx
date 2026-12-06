@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState, type SubmitEvent } from "react";
@@ -11,7 +12,17 @@ type CreatedOrder = {
   status: string;
   total: string;
   createdAt: string;
+  deliveryDate: string;
+  preferredTime: string;
 };
+
+type DeliveryDetails = {
+  contactPhone: string;
+  deliveryAddress: string;
+  orderNotes: string;
+};
+
+const DETAILS_KEY = "goldenplate_checkout_details";
 
 export default function CheckoutPage() {
   const items = useCartStore((state) => state.items);
@@ -22,20 +33,47 @@ export default function CheckoutPage() {
 
   const [contactPhone, setContactPhone] = useState("");
   const [deliveryAddress, setDeliveryAddress] = useState("");
-  const [deliveryDate, setDeliveryDate] = useState("");
-  const [preferredTime, setPreferredTime] = useState("");
   const [orderNotes, setOrderNotes] = useState("");
 
+  const [detailsLoaded, setDetailsLoaded] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
-  const [createdOrder, setCreatedOrder] = useState<CreatedOrder | null>(
-    null
-  );
+  const [createdOrder, setCreatedOrder] = useState<CreatedOrder | null>(null);
 
   const total = items.reduce(
     (sum, item) => sum + item.price * item.quantity,
     0
   );
+
+  useEffect(() => {
+    try {
+      const saved = sessionStorage.getItem(DETAILS_KEY);
+
+      if (saved) {
+        const details = JSON.parse(saved) as Partial<DeliveryDetails>;
+
+        setContactPhone(details.contactPhone || "");
+        setDeliveryAddress(details.deliveryAddress || "");
+        setOrderNotes(details.orderNotes || "");
+      }
+    } catch {
+      sessionStorage.removeItem(DETAILS_KEY);
+    }
+
+    setDetailsLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    if (!detailsLoaded) return;
+
+    const details: DeliveryDetails = {
+      contactPhone,
+      deliveryAddress,
+      orderNotes,
+    };
+
+    sessionStorage.setItem(DETAILS_KEY, JSON.stringify(details));
+  }, [detailsLoaded, contactPhone, deliveryAddress, orderNotes]);
 
   useEffect(() => {
     const whatsappNumber = (
@@ -52,7 +90,7 @@ export default function CheckoutPage() {
     setErrorMessage("");
 
     if (!session?.user) {
-      setErrorMessage("Please log in before placing your order.");
+      setErrorMessage("Please create an account or sign in before ordering.");
       return;
     }
 
@@ -76,8 +114,6 @@ export default function CheckoutPage() {
           })),
           contactPhone,
           deliveryAddress,
-          deliveryDate,
-          preferredTime,
           orderNotes,
         }),
       });
@@ -91,6 +127,7 @@ export default function CheckoutPage() {
       }
 
       setCreatedOrder(result.order);
+      sessionStorage.removeItem(DETAILS_KEY);
       clearCart();
     } catch (error) {
       setErrorMessage(
@@ -159,12 +196,31 @@ export default function CheckoutPage() {
 
               <div className="mt-4 flex justify-between">
                 <span className="text-gray-400">Status</span>
+                <span className="font-semibold">{createdOrder.status}</span>
+              </div>
+
+              <div className="mt-3 flex justify-between">
+                <span className="text-gray-400">Order Date</span>
                 <span className="font-semibold">
-                  {createdOrder.status}
+                  {new Date(createdOrder.deliveryDate).toLocaleDateString(
+                    "en-PK",
+                    { timeZone: "UTC" }
+                  )}
                 </span>
               </div>
 
               <div className="mt-3 flex justify-between">
+                <span className="text-gray-400">Order Time</span>
+                <span className="font-semibold">
+                  {createdOrder.preferredTime}
+                </span>
+              </div>
+
+              <p className="mt-1 text-right text-xs text-gray-500">
+                Pakistan Standard Time
+              </p>
+
+              <div className="mt-4 flex justify-between border-t border-white/10 pt-4">
                 <span className="text-gray-400">Total</span>
                 <span className="font-semibold text-[#D4AF37]">
                   Rs. {Number(createdOrder.total).toLocaleString("en-PK")}
@@ -209,21 +265,41 @@ export default function CheckoutPage() {
 
               {sessionLoading ? (
                 <p className="text-sm text-gray-400">
-                  Checking your login session...
+                  Checking your account...
                 </p>
               ) : !session?.user ? (
-                <div className="rounded-lg border border-[#D4AF37]/30 bg-[#101010] p-4">
-                  <p className="mb-3 text-sm text-gray-300">
-                    Please log in to place your order.
+                <div className="rounded-xl border border-[#D4AF37]/30 bg-[#101010] p-5">
+                  <h3 className="mb-2 text-lg font-semibold">
+                    Sign in to complete your order
+                  </h3>
+
+                  <p className="mb-5 text-sm text-gray-400">
+                    Create an account or sign in to continue. Your cart and
+                    delivery information will be kept while you do this.
                   </p>
-                  <Link
-                    href="/login"
-                    className="font-semibold text-[#D4AF37] hover:underline"
-                  >
-                    Go to Login
-                  </Link>
+
+                  <div className="flex flex-col gap-3 sm:flex-row">
+                    <Link
+                      href={`/register?callbackURL=${encodeURIComponent("/checkout")}`}
+                      className="flex-1 rounded-lg bg-[#D4AF37] px-5 py-3 text-center font-semibold text-black transition hover:bg-[#e5c45b]"
+                    >
+                      Create Account
+                    </Link>
+
+                    <Link
+                      href={`/login?callbackURL=${encodeURIComponent("/checkout")}`}
+                      className="flex-1 rounded-lg border border-[#D4AF37] px-5 py-3 text-center font-semibold text-[#D4AF37] transition hover:bg-[#D4AF37]/10"
+                    >
+                      Sign In
+                    </Link>
+                  </div>
                 </div>
-              ) : null}
+              ) : (
+                <div className="rounded-lg border border-green-500/30 bg-green-500/10 p-4 text-sm text-green-300">
+                  Signed in as {session.user.email}. You can complete your
+                  delivery information below.
+                </div>
+              )}
 
               <div>
                 <label className="mb-2 block text-sm font-medium">
@@ -255,35 +331,20 @@ export default function CheckoutPage() {
                 />
               </div>
 
-              <div className="grid gap-5 sm:grid-cols-2">
-                <div>
-                  <label className="mb-2 block text-sm font-medium">
-                    Delivery Date
-                  </label>
+              <div className="rounded-xl border border-[#D4AF37]/30 bg-[#101010] p-5">
+                <h3 className="mb-2 font-semibold text-[#D4AF37]">
+                  Automatic Order Date & Time
+                </h3>
 
-                  <input
-                    type="date"
-                    required
-                    min={new Date().toLocaleDateString("en-CA")}
-                    value={deliveryDate}
-                    onChange={(e) => setDeliveryDate(e.target.value)}
-                    className="w-full rounded-lg border border-gray-700 bg-[#101010] px-4 py-3 outline-none focus:border-[#D4AF37]"
-                  />
-                </div>
+                <p className="text-sm leading-6 text-gray-400">
+                  GoldenPlate will automatically record the current date and
+                  time when you place your order. No manual selection is
+                  required.
+                </p>
 
-                <div>
-                  <label className="mb-2 block text-sm font-medium">
-                    Preferred Delivery Time
-                  </label>
-
-                  <input
-                    type="time"
-                    required
-                    value={preferredTime}
-                    onChange={(e) => setPreferredTime(e.target.value)}
-                    className="w-full rounded-lg border border-gray-700 bg-[#101010] px-4 py-3 outline-none focus:border-[#D4AF37]"
-                  />
-                </div>
+                <p className="mt-3 text-xs text-gray-500">
+                  Time zone: Pakistan Standard Time (PKT)
+                </p>
               </div>
 
               <div>

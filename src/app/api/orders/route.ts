@@ -1,158 +1,287 @@
 
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { headers } from "next/headers";
-import { z } from "zod";
-import { Prisma } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { UserRole, OrderStatus } from "@prisma/client";
 
-const orderSchema = z.object({
-  items: z
-    .array(
-      z.object({
-        id: z.string().min(1),
-        quantity: z.number().int().min(1).max(20),
-      })
-    )
-    .min(1)
-    .max(50)
-    .refine(
-      (items) => new Set(items.map((item) => item.id)).size === items.length,
-      "Duplicate menu items are not allowed."
-    ),
+export const dynamic = "force-dynamic";
 
-  contactPhone: z.string().trim().min(7).max(20),
-  deliveryAddress: z.string().trim().min(8).max(500),
-  deliveryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  preferredTime: z.string().regex(/^\d{2}:\d{2}$/),
-  orderNotes: z.string().max(500).optional(),
-});
-
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   try {
-    // Verify the customer's authenticated session.
+    // 1. Verify the logged-in user
     const session = await auth.api.getSession({
       headers: await headers(),
     });
 
-    if (!session) {
+    if (!session?.user) {
       return NextResponse.json(
-        { error: "Please log in before placing an order." },
+        { success: false, message: "Please log in to place an order." },
         { status: 401 }
       );
     }
 
-    if (session.user.role !== "CUSTOMER") {
+    if (session.user.role !== UserRole.CUSTOMER) {
       return NextResponse.json(
-        { error: "Only customers can place orders." },
+        { success: false, message: "Only customers can place orders." },
         { status: 403 }
       );
     }
 
-    // Validate the submitted checkout information.
+    // 2. Read and validate request data
     const body = await request.json();
-    const validation = orderSchema.safeParse(body);
 
-    if (!validation.success) {
-      return NextResponse.json(
-        {
-          error: "Invalid order information.",
-          details: validation.error.flatten(),
-        },
-        { status: 400 }
-      );
-    }
-
-    const data = validation.data;
-
-    // Convert the delivery date into a database DateTime.
-    const deliveryDate = new Date(
-      `${data.deliveryDate}T00:00:00.000Z`
-    );
+    const { items, phone, address, notes } = body;
 
     if (
-      Number.isNaN(deliveryDate.getTime()) ||
-      deliveryDate.toISOString().slice(0, 10) !== data.deliveryDate
+      !Array.isArray(items) ||
+      items.length === 0 ||
+      items.length > 50
     ) {
       return NextResponse.json(
-        { error: "Invalid delivery date." },
+        { success: false, message: "Your cart is empty or invalid." },
         { status: 400 }
       );
     }
 
-    // Fetch actual prices and availability from Neon.
+    if (
+      typeof phone !== "string" ||
+      !phone.trim() ||
+      phone.length > 30
+    ) {
+      return NextResponse.json(
+        { success: false, message: "Please provide a valid phone number." },
+        { status: 400 }
+      );
+    }
+
+    if (
+      typeof address !== "string" ||
+      !address.trim() ||
+      address.length > 500
+    ) {
+      return NextResponse.json(
+        { success: false, message: "Please provide a valid address." },
+        { status: 400 }
+      );
+    }
+
+    if (
+      notes !== undefined &&
+      notes !== null &&
+      (typeof notes !== "string" || notes.length > 1000)
+    ) {
+      return NextResponse.json(
+        { success: false, message: "Invalid order notes." },
+        { status: 400 }
+      );
+    }
+
+    const normalizedItems = new Map<string, number>();
+
+    for (const item of items) {
+      if (
+        !item ||
+        typeof item.id !== "string" ||
+        !item.id.trim() ||
+        !Number.isSafeInteger(item.quantity) ||
+        item.quantity < 1 ||
+        item.quantity > 100
+      ) {
+        return NextResponse.json(
+          { success: false, message: "Invalid cart item." },
+          { status: 400 }
+        );
+      }
+
+      const previousQuantity = normalizedItems.get(item.id) ?? 0;
+      const newQuantity = previousQuantity + item.quantity;
+
+      if (newQuantity > 100) {
+        return NextResponse.json(
+          { success: false, message: "Maximum quantity exceeded." },
+          { status: 400 }
+        );
+      }
+
+      normalizedItems.set(item.id, newQuantity);
+    }
+
+    // 3. Fetch actual menu items and prices from NeonDB
     const menuItems = await prisma.menuItem.findMany({
       where: {
-        id: {
-          in: data.items.map((item) => item.id),
-        },
+        id: { in: Array.from(normalizedItems.keys()) },
         available: true,
       },
     });
 
-    if (menuItems.length !== data.items.length) {
+    if (menuItems.length !== normalizedItems.size) {
       return NextResponse.json(
-        { error: "One or more menu items are unavailable." },
+        {
+          success: false,
+          message: "Some menu items are unavailable. Please refresh your cart.",
+        },
         { status: 400 }
       );
     }
 
-    const quantityMap = new Map(
-      data.items.map((item) => [item.id, item.quantity])
+    // 4. Calculate total using database prices
+    const orderItems = menuItems.map((menuItem) => ({
+      menuItemId: menuItem.id,
+      quantity: normalizedItems.get(menuItem.id)!,
+      unitPrice: menuItem.price,
+    }));
+
+    const total = orderItems.reduce(
+      (sum, item) =>
+        sum + Number(item.unitPrice) * item.quantity,
+      0
     );
 
-    let total = new Prisma.Decimal(0);
+    if (!Number.isFinite(total) || total <= 0) {
+      return NextResponse.json(
+        { success: false, message: "Invalid order total." },
+        { status: 400 }
+      );
+    }
 
-    const orderItems = menuItems.map((menuItem) => {
-      const quantity = quantityMap.get(menuItem.id)!;
-      const unitPrice = menuItem.price;
-
-      total = total.add(unitPrice.mul(quantity));
-
-      return {
-        menuItemId: menuItem.id,
-        quantity,
-        unitPrice,
-      };
-    });
-
-    // Save the order and its items together.
+    // 5. Save order and order items in one transaction
     const order = await prisma.order.create({
       data: {
         userId: session.user.id,
-        contactPhone: data.contactPhone,
-        deliveryAddress: data.deliveryAddress,
-        deliveryDate,
-        preferredTime: data.preferredTime,
-        orderNotes: data.orderNotes?.trim() || null,
+        status: OrderStatus.PENDING,
         total,
+        contactPhone: phone.trim(),
+        deliveryAddress: address.trim(),
+        deliveryDate: new Date(),
+preferredTime: new Date().toLocaleTimeString("en-PK", {
+  timeZone: "Asia/Karachi",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: true,
+}),
+        orderNotes: notes?.trim() || null,
         items: {
           create: orderItems,
         },
       },
       include: {
-        items: true,
+        items: {
+          include: {
+            menuItem: true,
+          },
+        },
+      },
+    });
+
+    // 6. Return the created order
+    return NextResponse.json(
+      {
+        success: true,
+        message: "Order placed successfully.",
+        order: {
+          id: order.id,
+          status: order.status,
+          total: Number(order.total),
+          createdAt: order.createdAt,
+          deliveryDate: order.deliveryDate,
+          preferredTime: order.preferredTime,
+        },
+      },
+      { status: 201 }
+    );
+  } catch (error) {
+    console.error("Create order API error:", error);
+
+    return NextResponse.json(
+      {
+        success: false,
+        message: "Unable to place your order. Please try again.",
+      },
+      { status: 500 }
+    );
+  }
+}
+
+export async function GET() {
+  try {
+    // Verify customer session
+    const session = await auth.api.getSession({
+      headers: await headers(),
+    });
+
+    if (!session?.user) {
+      return NextResponse.json(
+        { success: false, message: "Please log in to view your orders." },
+        { status: 401 }
+      );
+    }
+
+    if (session.user.role !== UserRole.CUSTOMER) {
+      return NextResponse.json(
+        { success: false, message: "Access denied." },
+        { status: 403 }
+      );
+    }
+
+    // Fetch only this customer's orders
+    const orders = await prisma.order.findMany({
+      where: {
+        userId: session.user.id,
+      },
+      include: {
+        items: {
+          include: {
+            menuItem: {
+              select: {
+                id: true,
+                name: true,
+                image: true,
+                category: true,
+              },
+            },
+          },
+        },
+      },
+      orderBy: {
+        createdAt: "desc",
       },
     });
 
     return NextResponse.json(
       {
         success: true,
-        message: "Your order has been placed successfully.",
-        order: {
+        data: orders.map((order) => ({
           id: order.id,
           status: order.status,
-          total: order.total.toString(),
+          total: Number(order.total),
+          contactPhone: order.contactPhone,
+          deliveryAddress: order.deliveryAddress,
+          deliveryDate: order.deliveryDate,
+          preferredTime: order.preferredTime,
+          orderNotes: order.orderNotes,
           createdAt: order.createdAt,
-        },
+          items: order.items.map((item) => ({
+            id: item.id,
+            name: item.menuItem.name,
+            image: item.menuItem.image,
+            category: item.menuItem.category,
+            quantity: item.quantity,
+            unitPrice: Number(item.unitPrice),
+            subtotal: Number(item.unitPrice) * item.quantity,
+          })),
+        })),
       },
-      { status: 201 }
+      { status: 200 }
     );
   } catch (error) {
-    console.error("Order creation error:", error);
+    console.error("Customer orders API error:", error);
 
     return NextResponse.json(
-      { error: "Unable to place your order. Please try again." },
+      {
+        success: false,
+        message: "Unable to load your orders.",
+      },
       { status: 500 }
     );
   }

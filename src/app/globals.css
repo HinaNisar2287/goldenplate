@@ -1,26 +1,80 @@
+
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #0b0b0b;
+  --foreground: #f5f0e6;
+  --gold: #d4af55;
+  --gold-light: #f3d98b;
+  --surface: #151515;
+  --muted: #a5a5a5;
 }
 
+/* Tailwind CSS v4 theme directive; Stylelint otherwise flags this valid at-rule. */
+/* stylelint-disable at-rule-no-unknown */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-background: #0b0b0b;
+  --color-foreground: #f5f0e6;
+  --color-gold: #d4af55;
+  --color-gold-light: #f3d98b;
+  --color-surface: #151515;
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
+/* stylelint-enable at-rule-no-unknown */
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-height: 100%;
+  scroll-behavior: smooth;
+  background: var(--background);
 }
 
 body {
+  min-height: 100vh;
+  margin: 0;
   background: var(--background);
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
+}
+
+::selection {
+  background: var(--gold);
+  color: #080808;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+.gold-text {
+  background: linear-gradient(135deg, #a77b25, #f3d98b, #c49a3a);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+}
+
+.gold-border {
+  border: 1px solid rgba(212, 175, 85, 0.35);
+}
+
+.luxury-card {
+  background: linear-gradient(145deg, #1b1b1b, #101010);
+  border: 1px solid rgba(212, 175, 85, 0.16);
+  transition: all 0.35s ease;
+}
+
+.luxury-card:hover {
+  border-color: rgba(212, 175, 85, 0.7);
+  transform: translateY(-5px);
+  box-shadow: 0 15px 40px rgba(212, 175, 85, 0.08);
 }

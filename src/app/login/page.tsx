@@ -3,11 +3,19 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 
 export default function LoginPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+
+  const callbackURL = searchParams.get("callbackURL");
+
+  const destination =
+    callbackURL?.startsWith("/") && !callbackURL.startsWith("//")
+      ? callbackURL
+      : "/";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -30,7 +38,7 @@ export default function LoginPage() {
         return;
       }
 
-      router.push("/");
+      router.push(destination);
       router.refresh();
     } catch {
       setError("Unable to log in. Please try again.");
@@ -50,6 +58,7 @@ export default function LoginPage() {
         </Link>
 
         <h1 className="text-center text-2xl font-semibold">Welcome Back</h1>
+
         <p className="mt-2 text-center text-sm text-gray-400">
           Sign in to continue to your account.
         </p>
@@ -96,7 +105,10 @@ export default function LoginPage() {
 
         <p className="mt-6 text-center text-sm text-gray-400">
           Don&apos;t have an account?{" "}
-          <Link href="/register" className="font-semibold text-[#D4AF37] hover:underline">
+          <Link
+            href={`/register?callbackURL=${encodeURIComponent(destination)}`}
+            className="font-semibold text-[#D4AF37] hover:underline"
+          >
             Create Account
           </Link>
         </p>

@@ -3,11 +3,12 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 
 export default function RegisterPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -15,6 +16,13 @@ export default function RegisterPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  const callbackURL = searchParams.get("callbackURL");
+
+  const destination =
+    callbackURL?.startsWith("/") && !callbackURL.startsWith("//")
+      ? callbackURL
+      : "/";
 
   async function handleRegister(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -34,7 +42,7 @@ export default function RegisterPage() {
         return;
       }
 
-      router.push("/");
+      router.push(destination);
       router.refresh();
     } catch {
       setError("Unable to create your account. Please try again.");
@@ -85,21 +93,21 @@ export default function RegisterPage() {
               className="w-full rounded-lg border border-gray-700 bg-[#101010] px-4 py-3 outline-none focus:border-[#D4AF37]"
             />
           </div>
-          <div>
-  <label className="mb-2 block text-sm font-medium">
-    WhatsApp Number
-  </label>
 
-  <input
-    type="tel"
-    required
-    value={whatsappNumber}
-    onChange={(e) => setWhatsappNumber(e.target.value)}
-    placeholder="+92 3XX XXXXXXX"
-    autoComplete="tel"
-    className="w-full rounded-lg border border-gray-700 bg-[#101010] px-4 py-3 outline-none focus:border-[#D4AF37]"
-  />
-</div>
+          <div>
+            <label className="mb-2 block text-sm font-medium">
+              WhatsApp Number
+            </label>
+            <input
+              type="tel"
+              required
+              value={whatsappNumber}
+              onChange={(e) => setWhatsappNumber(e.target.value)}
+              placeholder="+92 3XX XXXXXXX"
+              autoComplete="tel"
+              className="w-full rounded-lg border border-gray-700 bg-[#101010] px-4 py-3 outline-none focus:border-[#D4AF37]"
+            />
+          </div>
 
           <div>
             <label className="mb-2 block text-sm font-medium">Password</label>
@@ -132,7 +140,7 @@ export default function RegisterPage() {
         <p className="mt-6 text-center text-sm text-gray-400">
           Already have an account?{" "}
           <Link
-            href="/login"
+            href={`/login?callbackURL=${encodeURIComponent(destination)}`}
             className="font-semibold text-[#D4AF37] hover:underline"
           >
             Sign In
