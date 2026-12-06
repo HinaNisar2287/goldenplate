@@ -1,12 +1,12 @@
 
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 
-export default function RegisterPage() {
+function RegisterForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -155,5 +155,19 @@ export default function RegisterPage() {
         </Link>
       </div>
     </main>
+  );
+}
+
+export default function RegisterPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="flex min-h-screen items-center justify-center bg-[#101010] text-[#D4AF37]">
+          Loading registration...
+        </main>
+      }
+    >
+      <RegisterForm />
+    </Suspense>
   );
 }
