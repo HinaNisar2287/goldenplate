@@ -14,7 +14,7 @@ export const auth = betterAuth({
 
   trustedOrigins: [
     "http://localhost:3000",
-    "https://marketing-attend-lincoln-him.trycloudflare.com",
+    "https://goldenplate-19kz.vercel.app",
   ],
 
   emailAndPassword: {
